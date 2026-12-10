@@ -25,7 +25,7 @@ h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Space Grotesk",system-ui,sans-serif;let
 .keys{color:var(--mute);font-size:14px}
 kbd{font:600 13px Inter,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--panel)}
 .game{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:start}
-.boardbox{position:relative;aspect-ratio:1;width:100%;max-height:calc(100svh - 140px);border-radius:14px;background:var(--board);box-shadow:0 0 0 6px #2b313b,0 14px 0 -2px color-mix(in srgb,var(--board) 40%,transparent);overflow:hidden;touch-action:none}
+.boardbox{position:relative;aspect-ratio:1;width:min(100%,calc(100svh - 140px));min-width:280px;margin-inline:auto;border-radius:14px;background:var(--board);box-shadow:0 0 0 6px #2b313b,0 14px 0 -2px color-mix(in srgb,var(--board) 40%,transparent);overflow:hidden;touch-action:none}
 .boardbox canvas{position:absolute;inset:0;width:100%;height:100%}
 .ov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;pointer-events:none}
 .ov .card{pointer-events:auto;background:rgba(17,20,25,.88);color:#f3f4f6;border:1px solid #3a414d;border-radius:14px;padding:22px 26px;max-width:340px}
@@ -66,7 +66,7 @@ aside{display:grid;gap:16px}
 .rules b{color:var(--ink)}
 .toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--acc);color:#fff;font:700 15px "Space Grotesk",sans-serif;padding:4px 12px;border-radius:99px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
-@media (max-width:860px){.game{grid-template-columns:minmax(0,1fr)}.boardbox{max-height:none}}
+@media (max-width:860px){.game{grid-template-columns:minmax(0,1fr)}.boardbox{width:100%;min-width:0}}
 @media (max-width:420px){.tile{width:86px}.tile .s{font-size:36px}.stats{gap:6px}}
 @media (prefers-reduced-motion:reduce){.c,.toast{transition:none}}
 </style>
@@ -142,7 +142,13 @@ function free(){
 function addFood(z){const p=free();S.foods.push({...p,z,t0:performance.now()})}
 function fillFoods(){
   if(!S.foods.some(f=>f.z===S.target)&&S.target<=118)addFood(S.target);
-  while(S.foods.length<4){let z;do{z=1+Math.floor(Math.random()*118)}while(S.foods.some(f=>f.z===z)||z===S.target);addFood(z)}
+  while(S.foods.length<4){
+    const ok=z=>!S.foods.some(f=>f.z===z)&&z!==S.target;
+    const fresh=EL.filter(e=>!found.has(e.z)&&ok(e.z));
+    let z;
+    if(fresh.length&&Math.random()<.75)z=fresh[Math.floor(Math.random()*fresh.length)].z;
+    else do{z=1+Math.floor(Math.random()*118)}while(!ok(z));
+    addFood(z)}
 }
 
 function buildTable(){
@@ -177,7 +183,13 @@ function begin(){
 function over(){
   S.run="over";if(S.score>best){best=S.score;store.set("es-best",best)}hud();
   $("ovT").textContent="Game over";
-  $("ovP").textContent=`Score ${S.score} · ${S.eaten.length} elements eaten · reached Z ${S.target-1} in order. Best ${best}.`;
+  $("ovP").textContent=`Score ${S.score} · ${S.eaten.length} elements eaten · reached Z ${S.target-1} in order. Best ${best}. Your table keeps the ${found.size} of 118 elements you've discovered, so play again to fill the rest.`;
+  $("go").textContent="Play again";$("ov").hidden=false;
+}
+function win(){
+  S.run="over";if(S.score>best){best=S.score;store.set("es-best",best)}hud();
+  $("ovT").textContent="Periodic table complete!";
+  $("ovP").textContent=`You ate all 118 elements in order, hydrogen to oganesson. Score ${S.score}. Best ${best}.`;
   $("go").textContent="Play again";$("ov").hidden=false;
 }
 function step(){
@@ -197,7 +209,9 @@ function step(){
     S.score+=pts;
     if(e.c!=="ng"){S.grow++;S.eaten.unshift(e)}else toast(`${e.s} is inert: no growth`);
     found.add(e.z);store.set("es-found",[...found]);
-    S.last=e;showEl(e,label);fillFoods();paintTable();hud();
+    S.last=e;showEl(e,label);paintTable();hud();
+    if(S.target>118)return win();
+    fillFoods();
   }
   if(S.grow>0)S.grow--;else S.snake.pop();
 }
@@ -211,7 +225,7 @@ function decay(now){
 let W=0,C=0;
 function size(){const r=box.getBoundingClientRect(),d=devicePixelRatio||1;W=Math.min(r.width,r.height);cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);C=W/N}
 const sz=new ResizeObserver(size);sz.observe(box);
-function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,Math.max(0,w),Math.max(0,h),Math.max(0,Math.min(r,w/2,h/2)))}
 function tileAt(x,y,e,scale,alpha,target){
   const pad=C*(1-scale)/2,X=x*C+pad,Y=y*C+pad,w=C-2*pad;
   ctx.globalAlpha=alpha;
@@ -231,7 +245,7 @@ function draw(now){
   for(let i=0;i<N;i++)for(let j=0;j<N;j++)if((i+j)%2===0)ctx.fillRect(i*C,j*C,C,C);
   const pulse=.5+.5*Math.sin(now/160);
   for(const f of S.foods){
-    const e=EL[f.z-1],age=now-f.t0;let a=1,s=.84;
+    const e=EL[f.z-1],age=Math.max(0,now-f.t0);let a=1,s=.84;
     if(age<220)s*=age/220;
     if(e.rad&&S.run==="play"){const left=1-age/LIFE;a=left<.35?.45+.55*pulse:1;
       ctx.strokeStyle="#ffe15a";ctx.lineWidth=Math.max(2,C*.07);ctx.beginPath();ctx.arc(f.x*C+C/2,f.y*C+C/2,C*.56,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(0,left));ctx.stroke()}
@@ -259,7 +273,8 @@ function loop(now){
     while(S.acc>=tick&&S.run==="play"){S.acc-=tick;step()}
     decay(now);
   }
-  draw(now);requestAnimationFrame(loop);
+  try{draw(now)}catch(e){console.error(e)}
+  requestAnimationFrame(loop);
 }
 
 addEventListener("keydown",ev=>{
