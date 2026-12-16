@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Element snake</title>
-<meta name="claude:search" content="A snake game played on a chalkboard grid where the snake eats tiles of the periodic table, from hydrogen to oganesson. Eat elements in atomic-number order for combo points, grab radioactive tiles before they decay, and fill a mini periodic table as you discover all 118 elements. Arcade snake meets chemistry flashcards.">
+<meta name="claude:search" content="A snake game played on a chalkboard grid where the snake eats tiles of the periodic table, from hydrogen to oganesson. Eat elements in atomic-number order for combo points, grab radioactive tiles before they decay, and fill in a periodic table with every element you collect in a game, with a list of your past scores. Arcade snake meets chemistry flashcards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -49,17 +49,32 @@ aside{display:grid;gap:16px}
 .now .cat{color:var(--mute);font-size:14px;margin:2px 0 8px}
 .next{font-size:15px}
 .next b{color:var(--acc)}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .stat{background:var(--panel);border-radius:12px;padding:10px 12px}
 .stat span{display:block;color:var(--mute);font-size:13px}
 .stat b{font:700 clamp(22px,2.6vw,28px)/1.1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pt{background:var(--panel);border-radius:14px;padding:14px}
-.pt .hd{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:8px}
-.pt .hd b{font-family:"Space Grotesk",sans-serif}
-.grid{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px}
-.c{aspect-ratio:1;border-radius:2px;background:color-mix(in srgb,var(--k) 18%,var(--panel));transition:background .3s}
-.c.f{background:var(--k)}
-.c.t{outline:2px solid var(--acc);outline-offset:0}
+.pt{background:var(--panel);border-radius:14px;padding:16px;margin-top:24px}
+.pt .hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:12px}
+.pt h2{font:700 24px/1.1 "Space Grotesk",sans-serif;margin:0}
+.pt .hd b{font:700 20px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ptscroll{overflow-x:auto}
+.grid{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:3px;min-width:460px;container-type:inline-size}
+.c{aspect-ratio:1;border-radius:4px;background:color-mix(in srgb,var(--k) 16%,var(--panel));color:color-mix(in srgb,var(--ink) 38%,transparent);display:grid;place-items:center;position:relative;font:700 clamp(11px,2.4cqw,22px)/1 "Space Grotesk",sans-serif;transition:background .3s}
+.c small{position:absolute;top:3px;left:4px;font:600 clamp(8px,.85cqw,11px)/1 Inter,sans-serif;display:none}
+@container (min-width:760px){.c small{display:block}}
+.c.f{background:var(--k);color:#15171c;box-shadow:inset 0 -3px 0 rgba(0,0,0,.14)}
+.c.t{outline:3px solid var(--acc);outline-offset:-1px;color:var(--ink)}
+.c.new{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+.runs{background:var(--panel);border-radius:14px;padding:14px 16px}
+.runs h3{font:700 18px "Space Grotesk",sans-serif;margin:0 0 6px}
+.runs ol{list-style:none;margin:0;padding:0;font-size:15px}
+.runs li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+.runs li:first-child{border-top:0}
+.runs li span{color:var(--mute);white-space:nowrap}
+.runs li b{font-family:"Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;text-align:right;min-width:4ch}
+.runs li.top b{color:var(--acc)}
+.runs .empty{color:var(--mute);font-size:14px;margin:0}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:13px;color:var(--mute)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .rules{margin:0;padding-left:18px;font-size:14px;color:var(--mute)}
@@ -67,8 +82,8 @@ aside{display:grid;gap:16px}
 .toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--acc);color:#fff;font:700 15px "Space Grotesk",sans-serif;padding:4px 12px;border-radius:99px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
 @media (max-width:860px){.game{grid-template-columns:minmax(0,1fr)}.boardbox{width:100%;min-width:0}}
-@media (max-width:420px){.tile{width:86px}.tile .s{font-size:36px}.stats{gap:6px}}
-@media (prefers-reduced-motion:reduce){.c,.toast{transition:none}}
+@media (max-width:420px){.tile{width:86px}.tile .s{font-size:36px}.stats{gap:6px}.stat{padding:8px}}
+@media (prefers-reduced-motion:reduce){.c,.toast{transition:none}.c.new{animation:none}}
 </style>
 </head>
 <body>
@@ -94,21 +109,24 @@ aside{display:grid;gap:16px}
 <div class="stats">
 <div class="stat"><span>Score</span><b id="sc">0</b></div>
 <div class="stat"><span>Combo</span><b id="cb">×1</b></div>
+<div class="stat"><span>Speed</span><b id="sp">1.0×</b></div>
 <div class="stat"><span>Best</span><b id="bs">0</b></div>
 </div>
-<div class="pt">
-<div class="hd"><span>Elements discovered</span><b id="fc">0 / 118</b></div>
-<div class="grid" id="grid"></div>
-<div class="legend" id="legend"></div>
-</div>
+<div class="runs"><h3>Your games</h3><ol id="runs"></ol></div>
 <ul class="rules">
 <li><b>Next in order</b> (outlined in coral): 10 points × combo, and the combo grows.</li>
 <li><b>Any other element</b>: points by atomic mass; the combo resets.</li>
 <li><b>Radioactive</b> tiles (☢, Tc, Pm and Z ≥ 84) score double but decay in 7 seconds.</li>
 <li><b>Noble gases</b> are inert: points, but the snake doesn't grow.</li>
+<li><b>Speed</b> starts slow and picks up a little with every element you eat.</li>
 </ul>
 </aside>
 </div>
+<section class="pt">
+<div class="hd"><h2>Your periodic table this game</h2><b id="fc">0 / 118</b></div>
+<div class="ptscroll"><div class="grid" id="grid"></div></div>
+<div class="legend" id="legend"></div>
+</section>
 </div>
 <script>
 {
@@ -129,11 +147,11 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const N=18,LIFE=7000,cv=$("cv"),ctx=cv.getContext("2d"),box=$("box");
-let best=0,found=new Set(),S;
+let best=0,found=new Set(),runs=[],S;
 
 function newState(){
   const snake=[{x:6,y:9},{x:5,y:9},{x:4,y:9},{x:3,y:9}];
-  return{snake,eaten:[],dir:"right",q:[],foods:[],target:1,combo:1,score:0,run:"ready",last:null,acc:0,grow:0};
+  return{snake,eaten:[],n:0,dir:"right",q:[],foods:[],target:1,combo:1,score:0,run:"ready",last:null,acc:0,grow:0};
 }
 function free(){
   const occ=new Set([...S.snake,...S.foods].map(p=>p.x+","+p.y));let p,n=0;
@@ -152,7 +170,7 @@ function fillFoods(){
 }
 
 function buildTable(){
-  $("grid").innerHTML=EL.map(e=>{const[r,c]=pos(e.z);return`<div class="c" id="c${e.z}" title="${e.z} ${e.n}" style="grid-row:${r};grid-column:${c};--k:${e.col}"></div>`}).join("")+`<div style="grid-row:8;grid-column:1/-1;height:4px"></div>`;
+  $("grid").innerHTML=EL.map(e=>{const[r,c]=pos(e.z);return`<div class="c" id="c${e.z}" title="${e.z} ${e.n}" style="grid-row:${r};grid-column:${c};--k:${e.col}"><small>${e.z}</small>${e.s}</div>`}).join("")+`<div style="grid-row:8;grid-column:1/-1;height:6px"></div>`;
   $("legend").innerHTML=Object.values(CATS).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("");
 }
 function paintTable(){
@@ -166,7 +184,19 @@ function showEl(e,label){
   const nx=EL[S.target-1];
   $("nx").innerHTML=nx?`Next in order: <b>${nx.z} ${nx.s}</b> ${nx.n}`:"You ate the whole table in order!";
 }
-function hud(){$("sc").textContent=S.score;$("cb").textContent="×"+S.combo;$("bs").textContent=best}
+const SLOW=230,FAST=85;
+const tickMs=()=>Math.max(FAST,SLOW-S.n*3);
+function hud(){$("sc").textContent=S.score;$("cb").textContent="×"+S.combo;$("bs").textContent=best;$("sp").textContent=(SLOW/tickMs()).toFixed(1)+"×"}
+function renderRuns(){
+  const top=Math.max(0,...runs.map(r=>r.s));
+  $("runs").innerHTML=runs.length?runs.slice(0,6).map(r=>{const d=new Date(r.t);
+    return`<li class="${r.s===top&&top>0?"top":""}"><span>${d.toLocaleDateString(undefined,{month:"short",day:"numeric"})} ${d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</span><span>${r.n} el.</span><b>${r.s}</b></li>`}).join(""):'<li><span>No games yet. Your scores appear here.</span></li>';
+}
+function record(){
+  runs.unshift({s:S.score,n:found.size,z:S.target-1,t:Date.now()});runs=runs.slice(0,20);store.set("es-runs",runs);
+  if(S.score>best){best=S.score;store.set("es-best",best)}
+  renderRuns();hud();
+}
 let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),900)}
 
 const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]},OPP={up:"down",down:"up",left:"right",right:"left"};
@@ -177,17 +207,19 @@ function turn(d){
   if(d!==last&&d!==OPP[last]&&S.q.length<3)S.q.push(d);
 }
 function begin(){
-  S=newState();fillFoods();
+  S=newState();found=new Set();
+  for(const c of document.querySelectorAll(".c.new"))c.classList.remove("new");
+  fillFoods();
   S.run="play";$("ov").hidden=true;hud();paintTable();showEl(EL[S.target-1],"Target");
 }
 function over(){
-  S.run="over";if(S.score>best){best=S.score;store.set("es-best",best)}hud();
-  $("ovT").textContent="Game over";
-  $("ovP").textContent=`Score ${S.score} · ${S.eaten.length} elements eaten · reached Z ${S.target-1} in order. Best ${best}. Your table keeps the ${found.size} of 118 elements you've discovered, so play again to fill the rest.`;
+  S.run="over";const wasBest=S.score>best&&S.score>0;record();
+  $("ovT").textContent=wasBest?"New best score!":"Game over";
+  $("ovP").textContent=`Score ${S.score} · ${found.size} of 118 elements collected · in order up to Z ${S.target-1}. Best ${best}. Play again to start a fresh table.`;
   $("go").textContent="Play again";$("ov").hidden=false;
 }
 function win(){
-  S.run="over";if(S.score>best){best=S.score;store.set("es-best",best)}hud();
+  S.run="over";record();
   $("ovT").textContent="Periodic table complete!";
   $("ovP").textContent=`You ate all 118 elements in order, hydrogen to oganesson. Score ${S.score}. Best ${best}.`;
   $("go").textContent="Play again";$("ov").hidden=false;
@@ -208,7 +240,8 @@ function step(){
     toast(`${e.s}${label==="In order"?" in order":""} +${pts}`);
     S.score+=pts;
     if(e.c!=="ng"){S.grow++;S.eaten.unshift(e)}else toast(`${e.s} is inert: no growth`);
-    found.add(e.z);store.set("es-found",[...found]);
+    S.n++;const fresh=!found.has(e.z);found.add(e.z);
+    if(fresh){const c=$("c"+e.z);c.classList.remove("new");void c.offsetWidth;c.classList.add("new")}
     S.last=e;showEl(e,label);paintTable();hud();
     if(S.target>118)return win();
     fillFoods();
@@ -269,7 +302,7 @@ let prev=0;
 function loop(now){
   const dt=Math.min(100,now-(prev||now));prev=now;
   if(S.run==="play"){
-    S.acc+=dt;const tick=Math.max(70,150-S.snake.length*2);
+    S.acc+=dt;const tick=tickMs();
     while(S.acc>=tick&&S.run==="play"){S.acc-=tick;step()}
     decay(now);
   }
@@ -294,14 +327,15 @@ box.addEventListener("pointerup",ev=>{if(!t0)return;const dx=ev.clientX-t0.x,dy=
 
 function start(data){
   best=data.best??store.get("es-best",0);
-  found=new Set(data.found??store.get("es-found",[]));
+  runs=data.runs??store.get("es-runs",[]);if(!Array.isArray(runs))runs=[];
+  if(runs.length)best=Math.max(best,...runs.map(r=>r.s||0));
   S=newState();
   // posed opening: a snake that has already eaten a few elements, target hydrogen in view
   S.snake=[{x:9,y:9},{x:8,y:9},{x:7,y:9},{x:6,y:9},{x:6,y:10},{x:6,y:11},{x:5,y:11}];
   S.eaten=[EL[25],EL[7],EL[5],EL[27]];
   S.foods=[{x:13,y:9,z:1,t0:-1e9},{x:4,y:4,z:6,t0:-1e9},{x:14,y:14,z:79,t0:-1e9},{x:11,y:3,z:92,t0:-1e9}];
-  buildTable();paintTable();hud();showEl(EL[0],"Target");
-  window.claude?.hot?.snapshot?.(()=>({best,found:[...found]}));
+  buildTable();paintTable();hud();renderRuns();showEl(EL[0],"Target");
+  window.claude?.hot?.snapshot?.(()=>({best,runs}));
   requestAnimationFrame(loop);
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
