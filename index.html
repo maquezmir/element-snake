@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Element snake</title>
-<meta name="claude:search" content="A snake game played on a chalkboard grid where the snake eats tiles of the periodic table, from hydrogen to oganesson. Eat elements in atomic-number order for combo points, grab radioactive tiles before they decay, and fill in a periodic table with every element you collect in a game, with a list of your past scores. Arcade snake meets chemistry flashcards.">
+<meta name="claude:search" content="A snake game played on a chalkboard grid where the snake eats tiles of the periodic table, from hydrogen to oganesson. Eat elements in atomic-number order for combo points, grab radioactive tiles before they decay, and fill in a periodic table with every element you collect in a game, with three lives, a confirm step before restarting, and replays of your three best games. Arcade snake meets chemistry flashcards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -36,6 +36,13 @@ button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 20px;border-radi
 button:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
 button:active{transform:translateY(1px)}
 .ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.ov .ghost{color:#f3f4f6;border-color:#4a5260}
+button.sure{background:#ffd24a;color:#15171c}
+.badge{position:absolute;left:10px;right:10px;bottom:10px;width:fit-content;max-width:calc(100% - 20px);margin-inline:auto;background:rgba(17,20,25,.85);color:#fff;font:600 14px/1.3 Inter,sans-serif;padding:6px 12px;border-radius:99px;text-align:center;pointer-events:none}
+.badge[hidden]{display:none}
+.lives i{font-style:normal;color:var(--acc)}
+.lives i.lost{opacity:.2}
 .pad{display:none;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,52px);gap:8px;justify-content:center;margin-top:14px}
 .pad button{padding:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:22px}
 @media (pointer:coarse){.pad{display:grid}}
@@ -49,7 +56,7 @@ aside{display:grid;gap:16px}
 .now .cat{color:var(--mute);font-size:14px;margin:2px 0 8px}
 .next{font-size:15px}
 .next b{color:var(--acc)}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .stat{background:var(--panel);border-radius:12px;padding:10px 12px}
 .stat span{display:block;color:var(--mute);font-size:13px}
 .stat b{font:700 clamp(22px,2.6vw,28px)/1.1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -69,11 +76,16 @@ aside{display:grid;gap:16px}
 .runs{background:var(--panel);border-radius:14px;padding:14px 16px}
 .runs h3{font:700 18px "Space Grotesk",sans-serif;margin:0 0 6px}
 .runs ol{list-style:none;margin:0;padding:0;font-size:15px}
-.runs li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+.runs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.runs li.none{display:block;color:var(--mute);font-size:14px}
+.runs .rk{font:700 20px "Space Grotesk",sans-serif;color:var(--mute);width:1.2ch}
+.runs .dt{font-size:14px;line-height:1.35}
+.runs button{min-height:40px;padding:0 14px;font-size:15px}
+.runs .nr{color:var(--mute);font-size:13px}
 .runs li:first-child{border-top:0}
-.runs li span{color:var(--mute);white-space:nowrap}
-.runs li b{font-family:"Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;text-align:right;min-width:4ch}
-.runs li.top b{color:var(--acc)}
+.runs li span{color:var(--mute)}
+.runs li b{font:700 20px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;text-align:right;min-width:4ch}
+.runs li:first-child b{color:var(--acc)}
 .runs .empty{color:var(--mute);font-size:14px;margin:0}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:13px;color:var(--mute)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
@@ -82,7 +94,7 @@ aside{display:grid;gap:16px}
 .toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--acc);color:#fff;font:700 15px "Space Grotesk",sans-serif;padding:4px 12px;border-radius:99px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
 @media (max-width:860px){.game{grid-template-columns:minmax(0,1fr)}.boardbox{width:100%;min-width:0}}
-@media (max-width:420px){.tile{width:86px}.tile .s{font-size:36px}.stats{gap:6px}.stat{padding:8px}}
+@media (max-width:480px){.tile{width:86px}.tile .s{font-size:36px}.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stat{padding:8px}}
 @media (prefers-reduced-motion:reduce){.c,.toast{transition:none}.c.new{animation:none}}
 </style>
 </head>
@@ -97,7 +109,8 @@ aside{display:grid;gap:16px}
 <div class="boardbox" id="box">
 <canvas id="cv" aria-label="Snake game board"></canvas>
 <div class="toast" id="toast"></div>
-<div class="ov" id="ov"><div class="card"><h2 id="ovT">Eat the periodic table</h2><p id="ovP">Start at hydrogen and eat elements in atomic-number order to build a combo. Anything else still feeds you.</p><button id="go">Start</button></div></div>
+<div class="badge" id="badge" hidden></div>
+<div class="ov" id="ov"><div class="card"><h2 id="ovT">Eat the periodic table</h2><p id="ovP">Start at hydrogen and eat elements in atomic-number order to build a combo.</p><div class="btns" id="btns"><button data-a="start">Start</button></div></div></div>
 </div>
 <div class="pad" id="pad"><span></span><button data-d="up" aria-label="Up">↑</button><span></span><button data-d="left" aria-label="Left">←</button><button data-d="down" aria-label="Down">↓</button><button data-d="right" aria-label="Right">→</button></div>
 </div>
@@ -109,16 +122,18 @@ aside{display:grid;gap:16px}
 <div class="stats">
 <div class="stat"><span>Score</span><b id="sc">0</b></div>
 <div class="stat"><span>Combo</span><b id="cb">×1</b></div>
+<div class="stat"><span>Lives</span><b id="lv" class="lives">♥♥♥</b></div>
 <div class="stat"><span>Speed</span><b id="sp">1.0×</b></div>
 <div class="stat"><span>Best</span><b id="bs">0</b></div>
 </div>
-<div class="runs"><h3>Your games</h3><ol id="runs"></ol></div>
+<div class="runs"><h3>Your top 3 games</h3><ol id="runs"></ol></div>
 <ul class="rules">
 <li><b>Next in order</b> (outlined in coral): 10 points × combo, and the combo grows.</li>
 <li><b>Any other element</b>: points by atomic mass; the combo resets.</li>
 <li><b>Radioactive</b> tiles (☢, Tc, Pm and Z ≥ 84) score double but decay in 7 seconds.</li>
 <li><b>Noble gases</b> are inert: points, but the snake doesn't grow.</li>
 <li><b>Speed</b> starts slow and picks up a little with every element you eat.</li>
+<li><b>3 lives</b>: crash and you restart from the left with your score and table kept.</li>
 </ul>
 </aside>
 </div>
@@ -146,26 +161,34 @@ const EL=RAW.split(",").map((r,i)=>{const[s,n,m]=r.split("|"),z=i+1,c=catOf(z);r
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-const N=18,LIFE=7000,cv=$("cv"),ctx=cv.getContext("2d"),box=$("box");
-let best=0,found=new Set(),runs=[],S;
+const N=18,cv=$("cv"),ctx=cv.getContext("2d"),box=$("box");
+const SLOW=230,FAST=85,LIVES=3,RAD_MS=7000;
+const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]},OPP={up:"down",down:"up",left:"right",right:"left"},DL={u:"up",d:"down",l:"left",r:"right"};
+const CAUSE={wall:"Hit the wall",self:"Ran into its own tail",won:"Ate the whole periodic table in order"};
+let best=0,runs=[],S,lastGame=null,lastCard=null,confirmUntil=0,cardTimer=0,confirmTimer=0;
 
-function newState(){
-  const snake=[{x:6,y:9},{x:5,y:9},{x:4,y:9},{x:3,y:9}];
-  return{snake,eaten:[],n:0,dir:"right",q:[],foods:[],target:1,combo:1,score:0,run:"ready",last:null,acc:0,grow:0};
+// seeded random numbers, so every game can be replayed move for move
+function rng32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const START=()=>[{x:6,y:9},{x:5,y:9},{x:4,y:9},{x:3,y:9}];
+function newState(seed,replay){
+  if(seed==null)seed=Math.floor(Math.random()*2147483647);
+  return{seed,rng:rng32(seed),snake:START(),eaten:[],n:0,found:new Set(),dir:"right",q:[],foods:[],target:1,combo:1,score:0,lives:LIVES,run:"ready",acc:0,grow:0,step:0,moves:[],replay:replay||null,crash:null,cause:"",dieAt:0};
 }
+const R=n=>Math.floor(S.rng()*n);
+const tickMs=()=>Math.max(FAST,SLOW-S.n*3);
 function free(){
   const occ=new Set([...S.snake,...S.foods].map(p=>p.x+","+p.y));let p,n=0;
-  do{p={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)};n++}while(occ.has(p.x+","+p.y)&&n<500);return p;
+  do{p={x:R(N),y:R(N)};n++}while(occ.has(p.x+","+p.y)&&n<500);return p;
 }
-function addFood(z){const p=free();S.foods.push({...p,z,t0:performance.now()})}
+function addFood(z){const p=free(),e=EL[z-1];S.foods.push({...p,z,born:S.step,life:e.rad?Math.max(12,Math.round(RAD_MS/tickMs())):0,t0:performance.now()})}
 function fillFoods(){
   if(!S.foods.some(f=>f.z===S.target)&&S.target<=118)addFood(S.target);
   while(S.foods.length<4){
     const ok=z=>!S.foods.some(f=>f.z===z)&&z!==S.target;
-    const fresh=EL.filter(e=>!found.has(e.z)&&ok(e.z));
+    const fresh=EL.filter(e=>!S.found.has(e.z)&&ok(e.z));
     let z;
-    if(fresh.length&&Math.random()<.75)z=fresh[Math.floor(Math.random()*fresh.length)].z;
-    else do{z=1+Math.floor(Math.random()*118)}while(!ok(z));
+    if(fresh.length&&S.rng()<.75)z=fresh[R(fresh.length)].z;
+    else do{z=1+R(118)}while(!ok(z));
     addFood(z)}
 }
 
@@ -174,8 +197,8 @@ function buildTable(){
   $("legend").innerHTML=Object.values(CATS).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("");
 }
 function paintTable(){
-  for(const e of EL){const c=$("c"+e.z);c.classList.toggle("f",found.has(e.z));c.classList.toggle("t",e.z===S.target)}
-  $("fc").textContent=found.size+" / 118";
+  for(const e of EL){const c=$("c"+e.z);c.classList.toggle("f",S.found.has(e.z));c.classList.toggle("t",e.z===S.target)}
+  $("fc").textContent=S.found.size+" / 118";
 }
 function showEl(e,label){
   const t=$("tile");t.style.background=e.col;
@@ -184,52 +207,111 @@ function showEl(e,label){
   const nx=EL[S.target-1];
   $("nx").innerHTML=nx?`Next in order: <b>${nx.z} ${nx.s}</b> ${nx.n}`:"You ate the whole table in order!";
 }
-const SLOW=230,FAST=85;
-const tickMs=()=>Math.max(FAST,SLOW-S.n*3);
-function hud(){$("sc").textContent=S.score;$("cb").textContent="×"+S.combo;$("bs").textContent=best;$("sp").textContent=(SLOW/tickMs()).toFixed(1)+"×"}
-function renderRuns(){
-  const top=Math.max(0,...runs.map(r=>r.s));
-  $("runs").innerHTML=runs.length?runs.slice(0,6).map(r=>{const d=new Date(r.t);
-    return`<li class="${r.s===top&&top>0?"top":""}"><span>${d.toLocaleDateString(undefined,{month:"short",day:"numeric"})} ${d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</span><span>${r.n} el.</span><b>${r.s}</b></li>`}).join(""):'<li><span>No games yet. Your scores appear here.</span></li>';
+function hud(){
+  $("sc").textContent=S.score;$("cb").textContent="×"+S.combo;$("bs").textContent=best;
+  $("sp").textContent=(SLOW/tickMs()).toFixed(1)+"×";
+  $("lv").innerHTML=Array.from({length:LIVES},(_,i)=>`<i class="${i<S.lives?"":"lost"}">♥</i>`).join("");
+  $("lv").setAttribute("aria-label",S.lives+" lives left");
 }
-function record(){
-  runs.unshift({s:S.score,n:found.size,z:S.target-1,t:Date.now()});runs=runs.slice(0,20);store.set("es-runs",runs);
-  if(S.score>best){best=S.score;store.set("es-best",best)}
+const fmtDate=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{month:"short",day:"numeric"})+" "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})};
+function renderRuns(){
+  $("runs").innerHTML=runs.length?runs.map((r,i)=>`<li><span class="rk">${i+1}</span><span class="dt">${fmtDate(r.t)}<br>${r.n} elements</span><b>${r.s}</b>${r.seed!=null&&r.moves?`<button class="ghost" data-run="${i}" aria-label="Watch replay of game ${i+1}">Watch</button>`:`<span class="nr">No replay</span>`}</li>`).join(""):'<li class="none">No games yet. Your three best appear here, ready to replay.</li>';
+}
+function record(g){
+  runs.push(g);runs.sort((a,b)=>b.s-a.s);runs=runs.slice(0,3);store.set("es-runs",runs);
+  if(g.s>best){best=g.s;store.set("es-best",best)}
   renderRuns();hud();
 }
-let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),900)}
+let tt;function toast(m,ms=900){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),ms)}
 
-const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]},OPP={up:"down",down:"up",left:"right",right:"left"};
+// ---------- the menu card on the board ----------
+function card(title,text,buttons){
+  lastCard=[title,text,buttons];clearTimeout(confirmTimer);confirmUntil=0;
+  $("ovT").textContent=title;$("ovP").textContent=text;
+  $("btns").innerHTML=buttons.map(([id,label,cls])=>`<button data-a="${id}" class="${cls||""}">${label}</button>`).join("");
+  $("ov").hidden=false;
+}
+const hideCard=()=>{$("ov").hidden=true};
+function overCard(){
+  const g=lastGame,title=g.cause==="won"?"Periodic table complete!":g.wasBest?"New best score!":"Game over";
+  card(title,`${CAUSE[g.cause]}. Score ${g.s} · ${g.n} of 118 elements · in order up to Z ${g.z}. Best ${best}.`,
+    [["again","Play again"],["replay","Watch replay","ghost"],["hide","Hide menu","ghost"]]);
+}
+function act(a,btn){
+  if(a==="start")begin();
+  else if(a==="again"){
+    // two clicks needed, so a stray click right after losing can't wipe the board
+    if(performance.now()<confirmUntil)return begin();
+    confirmUntil=performance.now()+3000;btn.textContent="Click again to start";btn.classList.add("sure");
+    clearTimeout(confirmTimer);confirmTimer=setTimeout(()=>{confirmUntil=0;btn.textContent="Play again";btn.classList.remove("sure")},3000);
+  }
+  else if(a==="replay")watch(lastGame);
+  else if(a==="rewatch")watch(S.replay&&S.replay.g);
+  else if(a==="hide"){hideCard();toast("Tap the board to bring the menu back",2200)}
+  else if(a==="resume")resume();
+}
+
+// ---------- game flow ----------
+function begin(){
+  clearTimeout(cardTimer);
+  S=newState();fillFoods();
+  for(const c of document.querySelectorAll(".c.new"))c.classList.remove("new");
+  S.run="play";hideCard();$("badge").hidden=true;hud();paintTable();showEl(EL[0],"Target");
+}
+function watch(g){
+  if(!g||g.seed==null||!g.moves)return;
+  clearTimeout(cardTimer);
+  S=newState(g.seed,{moves:g.moves,i:0,speed:2,g});fillFoods();
+  S.run="play";hideCard();hud();paintTable();showEl(EL[0],"Target");
+  $("badge").textContent=`Replay · ${g.s} points · ${fmtDate(g.t)} · Esc to stop`;$("badge").hidden=false;
+}
+function resume(){S.run="play";hideCard()}
+function pause(){S.run="paused";card("Paused","Press space or an arrow key to carry on.",[["resume","Resume"]])}
 function turn(d){
-  if(S.run==="ready"||S.run==="over"){begin();}
-  if(S.run==="paused")S.run="play",$("ov").hidden=true;
+  if(S.run==="ready")begin();
+  else if(S.run==="wait"){hideCard();S.run="play"}
+  else if(S.run==="paused")resume();
+  else if(S.run!=="play"||S.replay)return;
   const last=S.q.length?S.q[S.q.length-1]:S.dir;
   if(d!==last&&d!==OPP[last]&&S.q.length<3)S.q.push(d);
 }
-function begin(){
-  S=newState();found=new Set();
-  for(const c of document.querySelectorAll(".c.new"))c.classList.remove("new");
-  fillFoods();
-  S.run="play";$("ov").hidden=true;hud();paintTable();showEl(EL[S.target-1],"Target");
+function die(cause,cell){
+  S.cause=cause;S.crash=cell;S.lives--;S.combo=1;S.q=[];hud();
+  if(S.lives>0){S.run="dying";S.dieAt=performance.now();toast(`${CAUSE[cause]} · ${S.lives} ${S.lives===1?"life":"lives"} left`,1400)}
+  else finish();
 }
-function over(){
-  S.run="over";const wasBest=S.score>best&&S.score>0;record();
-  $("ovT").textContent=wasBest?"New best score!":"Game over";
-  $("ovP").textContent=`Score ${S.score} · ${found.size} of 118 elements collected · in order up to Z ${S.target-1}. Best ${best}. Play again to start a fresh table.`;
-  $("go").textContent="Play again";$("ov").hidden=false;
+function respawn(){
+  S.snake=START();S.dir="right";S.q=[];S.grow=0;S.crash=null;
+  S.foods=S.foods.filter(f=>!(f.y===9&&f.x<=11));fillFoods();hud();
+  if(S.replay)S.run="play";
+  else{S.run="wait";card(`${S.lives} ${S.lives===1?"life":"lives"} left`,`${CAUSE[S.cause]}. Your score and table are kept. Press an arrow key, swipe or tap Keep going.`,[["resume","Keep going"]])}
 }
-function win(){
-  S.run="over";record();
-  $("ovT").textContent="Periodic table complete!";
-  $("ovP").textContent=`You ate all 118 elements in order, hydrogen to oganesson. Score ${S.score}. Best ${best}.`;
-  $("go").textContent="Play again";$("ov").hidden=false;
+function finish(){
+  clearTimeout(cardTimer);
+  if(S.replay){
+    S.run="replayEnd";const g=S.replay.g;
+    cardTimer=setTimeout(()=>{if(S.run==="replayEnd")card("Replay finished",`${CAUSE[S.cause]}, with ${g.s} points and ${g.n} elements collected.`,[["start","New game"],["rewatch","Watch again","ghost"],["hide","Hide menu","ghost"]])},1300);
+    return;
+  }
+  S.run="over";
+  const g={s:S.score,n:S.found.size,z:S.target-1,t:Date.now(),seed:S.seed,moves:S.moves,cause:S.cause};
+  g.wasBest=g.s>best&&g.s>0;lastGame=g;record(g);
+  hideCard();
+  // keep the board on screen for a moment, and ignore input, before the menu appears
+  cardTimer=setTimeout(()=>{if(S.run==="over")overCard()},1500);
+}
+function stopReplay(){
+  clearTimeout(cardTimer);S.run="replayEnd";
+  card("Replay stopped","Pick up where you like.",[["start","New game"],["rewatch","Watch again","ghost"],["hide","Hide menu","ghost"]]);
 }
 function step(){
-  if(S.q.length)S.dir=S.q.shift();
+  if(S.replay){const m=S.replay.moves;while(S.replay.i<m.length&&m[S.replay.i][0]===S.step){S.dir=DL[m[S.replay.i][1]];S.replay.i++}}
+  else if(S.q.length){const d=S.q.shift();if(d!==S.dir){S.dir=d;S.moves.push([S.step,d[0]])}}
+  S.step++;
   const h=S.snake[0],[dx,dy]=D[S.dir],n={x:h.x+dx,y:h.y+dy};
-  if(n.x<0||n.y<0||n.x>=N||n.y>=N)return over();
+  if(n.x<0||n.y<0||n.x>=N||n.y>=N)return die("wall",n);
   const body=S.grow>0?S.snake:S.snake.slice(0,-1);
-  if(body.some(p=>p.x===n.x&&p.y===n.y))return over();
+  if(body.some(p=>p.x===n.x&&p.y===n.y))return die("self",n);
   S.snake.unshift(n);
   const fi=S.foods.findIndex(f=>f.x===n.x&&f.y===n.y);
   if(fi>=0){
@@ -240,21 +322,18 @@ function step(){
     toast(`${e.s}${label==="In order"?" in order":""} +${pts}`);
     S.score+=pts;
     if(e.c!=="ng"){S.grow++;S.eaten.unshift(e)}else toast(`${e.s} is inert: no growth`);
-    S.n++;const fresh=!found.has(e.z);found.add(e.z);
+    S.n++;const fresh=!S.found.has(e.z);S.found.add(e.z);
     if(fresh){const c=$("c"+e.z);c.classList.remove("new");void c.offsetWidth;c.classList.add("new")}
-    S.last=e;showEl(e,label);paintTable();hud();
-    if(S.target>118)return win();
+    showEl(e,label);paintTable();hud();
+    if(S.target>118){S.cause="won";return finish()}
     fillFoods();
   }
   if(S.grow>0)S.grow--;else S.snake.pop();
-}
-function decay(now){
-  for(const f of S.foods.slice()){
-    const e=EL[f.z-1];
-    if(e.rad&&now-f.t0>LIFE){S.foods.splice(S.foods.indexOf(f),1);if(f.z===S.target)addFood(f.z);fillFoods()}
-  }
+  const gone=S.foods.filter(f=>f.life&&S.step-f.born>=f.life);
+  if(gone.length){S.foods=S.foods.filter(f=>!gone.includes(f));fillFoods()}
 }
 
+// ---------- drawing ----------
 let W=0,C=0;
 function size(){const r=box.getBoundingClientRect(),d=devicePixelRatio||1;W=Math.min(r.width,r.height);cv.width=r.width*d;cv.height=r.height*d;ctx.setTransform(d,0,0,d,0,0);C=W/N}
 const sz=new ResizeObserver(size);sz.observe(box);
@@ -276,11 +355,11 @@ function draw(now){
   ctx.clearRect(0,0,cv.width,cv.height);
   ctx.fillStyle="rgba(255,255,255,.045)";
   for(let i=0;i<N;i++)for(let j=0;j<N;j++)if((i+j)%2===0)ctx.fillRect(i*C,j*C,C,C);
-  const pulse=.5+.5*Math.sin(now/160);
+  const pulse=.5+.5*Math.sin(now/160),moving=S.run==="play";
   for(const f of S.foods){
     const e=EL[f.z-1],age=Math.max(0,now-f.t0);let a=1,s=.84;
     if(age<220)s*=age/220;
-    if(e.rad&&S.run==="play"){const left=1-age/LIFE;a=left<.35?.45+.55*pulse:1;
+    if(f.life){const left=1-(S.step-f.born+(moving?S.acc/tickMs():0))/f.life;a=moving&&left<.35?.45+.55*pulse:1;
       ctx.strokeStyle="#ffe15a";ctx.lineWidth=Math.max(2,C*.07);ctx.beginPath();ctx.arc(f.x*C+C/2,f.y*C+C/2,C*.56,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(0,left));ctx.stroke()}
     tileAt(f.x,f.y,e,s,a,f.z===S.target);
   }
@@ -289,52 +368,79 @@ function draw(now){
     if(e)tileAt(p.x,p.y,e,.8,1,false);
     else{const w=C*.74,o=(C-w)/2;ctx.fillStyle="#cfd5de";rr(p.x*C+o,p.y*C+o,w,w,w*.3);ctx.fill()}
   }
+  const dead=!!S.crash&&S.run!=="play";
   const h=S.snake[0],[dx,dy]=D[S.dir],w=C*.94,o=(C-w)/2,X=h.x*C,Y=h.y*C;
   ctx.fillStyle="rgba(0,0,0,.35)";rr(X+o,Y+o+w*.07,w,w,w*.34);ctx.fill();
-  ctx.fillStyle="#ffffff";rr(X+o,Y+o,w,w,w*.34);ctx.fill();
+  ctx.fillStyle=dead?"#ff5a4e":"#ffffff";rr(X+o,Y+o,w,w,w*.34);ctx.fill();
   const cx=X+C/2,cy=Y+C/2,px=-dy,py=dx;
   for(const sgn of[-1,1]){const ex=cx+dx*C*.16+px*sgn*C*.2,ey=cy+dy*C*.16+py*sgn*C*.2;
+    if(dead){const k=C*.09;ctx.strokeStyle="#15171c";ctx.lineWidth=Math.max(2,C*.06);ctx.beginPath();ctx.moveTo(ex-k,ey-k);ctx.lineTo(ex+k,ey+k);ctx.moveTo(ex+k,ey-k);ctx.lineTo(ex-k,ey+k);ctx.stroke();continue}
     ctx.fillStyle="#15171c";ctx.beginPath();ctx.arc(ex,ey,C*.12,0,7);ctx.fill();
     ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(ex+dx*C*.04,ey+dy*C*.04,C*.045,0,7);ctx.fill()}
-  ctx.fillStyle="#ff5a4e";ctx.beginPath();ctx.arc(cx+dx*C*.36,cy+dy*C*.36,C*.07,0,7);ctx.fill();
+  if(!dead){ctx.fillStyle="#ff5a4e";ctx.beginPath();ctx.arc(cx+dx*C*.36,cy+dy*C*.36,C*.07,0,7);ctx.fill()}
+  if(dead){
+    // show where it crashed: the tail cell it hit, or the wall it ran into
+    const c=S.crash,ix=Math.min(N-1,Math.max(0,c.x)),iy=Math.min(N-1,Math.max(0,c.y)),k=moving?1:.6+.4*pulse;
+    ctx.globalAlpha=k;ctx.strokeStyle="#ff5a4e";ctx.lineWidth=Math.max(3,C*.12);
+    if(c.x<0||c.y<0||c.x>=N||c.y>=N){ctx.beginPath();
+      if(c.x<0){ctx.moveTo(2,iy*C-C*.5);ctx.lineTo(2,iy*C+C*1.5)}
+      else if(c.x>=N){ctx.moveTo(N*C-2,iy*C-C*.5);ctx.lineTo(N*C-2,iy*C+C*1.5)}
+      else if(c.y<0){ctx.moveTo(ix*C-C*.5,2);ctx.lineTo(ix*C+C*1.5,2)}
+      else{ctx.moveTo(ix*C-C*.5,N*C-2);ctx.lineTo(ix*C+C*1.5,N*C-2)}
+      ctx.stroke()}
+    else{ctx.beginPath();ctx.arc(ix*C+C/2,iy*C+C/2,C*.62,0,7);ctx.stroke()}
+    ctx.globalAlpha=1;
+  }
 }
 let prev=0;
 function loop(now){
   const dt=Math.min(100,now-(prev||now));prev=now;
   if(S.run==="play"){
-    S.acc+=dt;const tick=tickMs();
+    S.acc+=dt*(S.replay?S.replay.speed:1);const tick=tickMs();
     while(S.acc>=tick&&S.run==="play"){S.acc-=tick;step()}
-    decay(now);
   }
+  else if(S.run==="dying"&&now-S.dieAt>1100)respawn();
   try{draw(now)}catch(e){console.error(e)}
   requestAnimationFrame(loop);
 }
 
+// ---------- input ----------
 addEventListener("keydown",ev=>{
+  if(ev.target.closest&&ev.target.closest("button")&&(ev.key===" "||ev.key==="Enter"))return;
   const k=ev.key.toLowerCase(),m={arrowup:"up",w:"up",arrowdown:"down",s:"down",arrowleft:"left",a:"left",arrowright:"right",d:"right"}[k];
   if(m){ev.preventDefault();turn(m)}
-  else if(k===" "||k==="p"){ev.preventDefault();
-    if(S.run==="play"){S.run="paused";$("ovT").textContent="Paused";$("ovP").textContent="Press space or an arrow key to carry on.";$("go").textContent="Resume";$("ov").hidden=false}
-    else if(S.run==="paused"){S.run="play";$("ov").hidden=true}
-    else begin()}
+  else if(k==="escape"&&S.replay&&S.run==="play")stopReplay();
+  else if(k===" "||k==="p"){
+    if(S.run==="play"&&!S.replay){ev.preventDefault();pause()}
+    else if(S.run==="paused"||S.run==="wait"){ev.preventDefault();resume()}
+    else if(S.run==="ready"){ev.preventDefault();begin()}
+  }
 });
-$("go").addEventListener("click",()=>{if(S.run==="paused"){S.run="play";$("ov").hidden=true}else begin()});
+$("btns").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)act(b.dataset.a,b)});
+$("runs").addEventListener("click",ev=>{const b=ev.target.closest("button[data-run]");if(!b)return;
+  if(S.run==="play"&&!S.replay)pause();
+  watch(runs[+b.dataset.run]);box.scrollIntoView({block:"nearest",behavior:"smooth"})});
 $("pad").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)turn(b.dataset.d)});
 let t0=null;
-box.addEventListener("pointerdown",ev=>{t0={x:ev.clientX,y:ev.clientY}});
+box.addEventListener("pointerdown",ev=>{t0=ev.target.closest("button")?null:{x:ev.clientX,y:ev.clientY}});
 box.addEventListener("pointerup",ev=>{if(!t0)return;const dx=ev.clientX-t0.x,dy=ev.clientY-t0.y;t0=null;
-  if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;turn(Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up"))});
+  if(Math.max(Math.abs(dx),Math.abs(dy))>=24)return turn(Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up"));
+  if(S.replay&&S.run==="play")return stopReplay();
+  if((S.run==="over"||S.run==="replayEnd")&&$("ov").hidden&&lastCard)card(...lastCard);
+});
 
 function start(data){
   best=data.best??store.get("es-best",0);
   runs=data.runs??store.get("es-runs",[]);if(!Array.isArray(runs))runs=[];
-  if(runs.length)best=Math.max(best,...runs.map(r=>r.s||0));
+  runs=runs.filter(r=>r&&typeof r.s==="number").sort((a,b)=>b.s-a.s).slice(0,3);
+  if(runs.length)best=Math.max(best,runs[0].s);
   S=newState();
   // posed opening: a snake that has already eaten a few elements, target hydrogen in view
   S.snake=[{x:9,y:9},{x:8,y:9},{x:7,y:9},{x:6,y:9},{x:6,y:10},{x:6,y:11},{x:5,y:11}];
   S.eaten=[EL[25],EL[7],EL[5],EL[27]];
-  S.foods=[{x:13,y:9,z:1,t0:-1e9},{x:4,y:4,z:6,t0:-1e9},{x:14,y:14,z:79,t0:-1e9},{x:11,y:3,z:92,t0:-1e9}];
+  S.foods=[{x:13,y:9,z:1,t0:-1e9,born:0,life:0},{x:4,y:4,z:6,t0:-1e9,born:0,life:0},{x:14,y:14,z:79,t0:-1e9,born:0,life:0},{x:11,y:3,z:92,t0:-1e9,born:0,life:0}];
   buildTable();paintTable();hud();renderRuns();showEl(EL[0],"Target");
+  card("Eat the periodic table","Start at hydrogen and eat elements in atomic-number order to build a combo. Anything else still feeds you. You have 3 lives.",[["start","Start"]]);
   window.claude?.hot?.snapshot?.(()=>({best,runs}));
   requestAnimationFrame(loop);
 }
