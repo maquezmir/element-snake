@@ -133,7 +133,7 @@ aside{display:grid;gap:16px}
 <li><b>Radioactive</b> tiles (☢, Tc, Pm and Z ≥ 84) score double but decay in 7 seconds.</li>
 <li><b>Noble gases</b> are inert: points, but the snake doesn't grow.</li>
 <li><b>Speed</b> starts slow and picks up a little with every element you eat.</li>
-<li><b>3 lives</b>: crash and you restart from the left with your score and table kept.</li>
+<li><b>3 lives</b>: crash and you come back with your whole tail, score and table kept.</li>
 </ul>
 </aside>
 </div>
@@ -162,7 +162,7 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const N=18,cv=$("cv"),ctx=cv.getContext("2d"),box=$("box");
-const SLOW=230,FAST=85,LIVES=3,RAD_MS=7000;
+const SLOW=230,FAST=95,LIVES=3,RAD_MS=7000;
 const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]},OPP={up:"down",down:"up",left:"right",right:"left"},DL={u:"up",d:"down",l:"left",r:"right"};
 const CAUSE={wall:"Hit the wall",self:"Ran into its own tail",won:"Ate the whole periodic table in order"};
 let best=0,runs=[],S,lastGame=null,lastCard=null,confirmUntil=0,cardTimer=0,confirmTimer=0;
@@ -170,12 +170,13 @@ let best=0,runs=[],S,lastGame=null,lastCard=null,confirmUntil=0,cardTimer=0,conf
 // seeded random numbers, so every game can be replayed move for move
 function rng32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const START=()=>[{x:6,y:9},{x:5,y:9},{x:4,y:9},{x:3,y:9}];
-function newState(seed,replay){
+function newState(seed,replay,v){
   if(seed==null)seed=Math.floor(Math.random()*2147483647);
-  return{seed,rng:rng32(seed),snake:START(),eaten:[],n:0,found:new Set(),dir:"right",q:[],foods:[],target:1,combo:1,score:0,lives:LIVES,run:"ready",acc:0,grow:0,step:0,moves:[],replay:replay||null,crash:null,cause:"",dieAt:0};
+  return{seed,rng:rng32(seed),snake:START(),eaten:[],n:0,found:new Set(),dir:"right",q:[],foods:[],target:1,combo:1,score:0,lives:LIVES,run:"ready",acc:0,grow:0,step:0,moves:[],replay:replay||null,crash:null,cause:"",dieAt:0,v:v||2};
 }
 const R=n=>Math.floor(S.rng()*n);
-const tickMs=()=>Math.max(FAST,SLOW-S.n*3);
+// v1: old curve (top speed by ~48 elements). v2: same start, eases off after 40 elements
+const tickMs=()=>S.v===1?Math.max(85,SLOW-S.n*3):S.n<=40?SLOW-S.n*3:Math.max(FAST,110-(S.n-40)*.6);
 function free(){
   const occ=new Set([...S.snake,...S.foods].map(p=>p.x+","+p.y));let p,n=0;
   do{p={x:R(N),y:R(N)};n++}while(occ.has(p.x+","+p.y)&&n<500);return p;
@@ -261,7 +262,7 @@ function begin(){
 function watch(g){
   if(!g||g.seed==null||!g.moves)return;
   clearTimeout(cardTimer);
-  S=newState(g.seed,{moves:g.moves,i:0,speed:2,g});fillFoods();
+  S=newState(g.seed,{moves:g.moves,i:0,speed:2,g},g.v||1);fillFoods();
   S.run="play";hideCard();hud();paintTable();showEl(EL[0],"Target");
   $("badge").textContent=`Replay · ${g.s} points · ${fmtDate(g.t)} · Esc to stop`;$("badge").hidden=false;
 }
@@ -280,11 +281,19 @@ function die(cause,cell){
   if(S.lives>0){S.run="dying";S.dieAt=performance.now();toast(`${CAUSE[cause]} · ${S.lives} ${S.lives===1?"life":"lives"} left`,1400)}
   else finish();
 }
+// v2: come back with the whole tail, coiled along the bottom rows, head pointing up
+function coil(len){
+  const body=[];
+  for(let y=N-1;body.length<len-1;y--)for(let i=0;i<N&&body.length<len-1;i++)body.push({x:(N-1-y)%2?N-1-i:i,y});
+  const t=body[body.length-1];
+  return[{x:t.x,y:t.y-1},...body.reverse()];
+}
 function respawn(){
-  S.snake=START();S.dir="right";S.q=[];S.grow=0;S.crash=null;
-  S.foods=S.foods.filter(f=>!(f.y===9&&f.x<=11));fillFoods();hud();
+  if(S.v===1){S.snake=START();S.dir="right";S.foods=S.foods.filter(f=>!(f.y===9&&f.x<=11))}
+  else{S.snake=coil(S.snake.length);S.dir="up";const occ=new Set(S.snake.map(p=>p.x+","+p.y));S.foods=S.foods.filter(f=>!occ.has(f.x+","+f.y)&&!(f.x===S.snake[0].x&&f.y<S.snake[0].y&&f.y>=S.snake[0].y-2))}
+  S.q=[];S.grow=0;S.crash=null;fillFoods();hud();
   if(S.replay)S.run="play";
-  else{S.run="wait";card(`${S.lives} ${S.lives===1?"life":"lives"} left`,`${CAUSE[S.cause]}. Your score and table are kept. Press an arrow key, swipe or tap Keep going.`,[["resume","Keep going"]])}
+  else{S.run="wait";card(`${S.lives} ${S.lives===1?"life":"lives"} left`,`${CAUSE[S.cause]}. Your tail, score and table are kept. Press an arrow key, swipe or tap Keep going.`,[["resume","Keep going"]])}
 }
 function finish(){
   clearTimeout(cardTimer);
@@ -294,7 +303,7 @@ function finish(){
     return;
   }
   S.run="over";
-  const g={s:S.score,n:S.found.size,z:S.target-1,t:Date.now(),seed:S.seed,moves:S.moves,cause:S.cause};
+  const g={s:S.score,n:S.found.size,z:S.target-1,t:Date.now(),seed:S.seed,moves:S.moves,cause:S.cause,v:S.v};
   g.wasBest=g.s>best&&g.s>0;lastGame=g;record(g);
   hideCard();
   // keep the board on screen for a moment, and ignore input, before the menu appears
